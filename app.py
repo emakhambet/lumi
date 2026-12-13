@@ -90,6 +90,23 @@ header[data-testid="stHeader"] {background: transparent;}
 </style>""", unsafe_allow_html=True)
 
 
+# Extra colours used when the dark theme is switched on
+DARK_CSS = """<style>
+.stApp, [data-testid="stBottom"] > div {background: #1E1830;}
+h1, h2, h3, p, label, li, .stApp {color: #EDE7FF;}
+.hero h1 {color: #BBA4EE;}
+[class*="st-key-card_"], [data-testid="stChatMessage"] {background: #2A2242;}
+.stButton button[kind="secondary"] {background: #2A2242; border-color: #7957C8;}
+[data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="textarea"],
+[data-baseweb="select"] > div, [data-testid="stChatInput"] > div,
+[data-baseweb="popover"] ul {background: #2A2242 !important;}
+input, textarea, [data-baseweb="select"] div, [data-baseweb="popover"] li {
+    color: #EDE7FF !important; -webkit-text-fill-color: #EDE7FF;}
+input::placeholder, textarea::placeholder {-webkit-text-fill-color: #A99BD0;}
+header button, header a, header svg {color: #EDE7FF;}
+</style>"""
+
+
 # ---------- Gemini API ----------
 def read_secret(name, default=None):
     """Read a value from .streamlit/secrets.toml (or the Cloud secrets box)."""
@@ -256,6 +273,10 @@ def mode_page(mode):
 st.radio("Language", list(LANGS), format_func=LANGS.get, horizontal=True,
          key="lang", label_visibility="collapsed")
 t = T[st.session_state.lang]
+
+# Dark theme switch
+if st.toggle("🌙", key="dark"):
+    st.markdown(DARK_CSS, unsafe_allow_html=True)
 
 if st.session_state.page == "home":
     home_page()
