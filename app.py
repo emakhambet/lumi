@@ -6,12 +6,67 @@ from google.genai import errors, types
 import prompts
 
 DEFAULT_MODEL = "gemini-3.8-flash"
-MODES = {
-    "interview": ("🎓 University Interview", "Answer one question at a time and get feedback on each answer."),
-    "language": ("💬 Language Practice", "Chat in English at your level, on a topic you choose."),
-    "grammar": ("✍️ Grammar & Clarity", "Fix mistakes in your writing and learn why they happen."),
-}
+LANGS = {"kk": "Қазақша", "ru": "Русский", "en": "English"}
+MODE_IDS = ["interview", "language", "grammar"]
 TOPICS = ["Daily life", "Hobbies", "Travel", "School and studies", "Food", "Future plans"]
+
+# All interface texts in three languages
+T = {
+    "en": {
+        "tagline": "Learn at your own pace.",
+        "about": "Your AI study partner for admission interviews, English conversation and clearer writing.",
+        "modes": [("🎓 University Interview", "Answer one question at a time and get feedback on each answer."),
+                  ("💬 Language Practice", "Chat in English at your level, on a topic you choose."),
+                  ("✍️ Grammar & Clarity", "Fix mistakes in your writing and learn why they happen.")],
+        "topics": TOPICS,
+        "open": "Start", "back": "Back to home", "reset": "Reset conversation",
+        "field": "What do you want to study? (optional)", "level": "Your English level",
+        "topic": "Conversation topic", "start": "Start conversation", "answer": "Type your answer",
+        "text": "Your text (or a question about the corrections)", "check": "Check my writing",
+        "empty": "Write or paste some text first.", "wait": "Lumi is thinking...", "retry": "Try again",
+        "nokey": "Add GEMINI_API_KEY to the secrets to use Lumi.",
+        "e429": "Usage limit reached. Wait a little, then try again.",
+        "ekey": "Gemini rejected the request. Check your API key.",
+        "e404": "Model not found. Check GEMINI_MODEL in the secrets.",
+        "eother": "Couldn't get a reply. Try again.",
+    },
+    "ru": {
+        "tagline": "Учись в своём темпе.",
+        "about": "ИИ-помощник для интервью в университет, разговорного английского и грамотного письма.",
+        "modes": [("🎓 Интервью в университет", "Отвечай на вопросы по одному и получай разбор каждого ответа."),
+                  ("💬 Практика английского", "Общайся на английском на своём уровне и на выбранную тему."),
+                  ("✍️ Грамматика и ясность", "Исправляй ошибки в тексте и узнавай, почему они возникают.")],
+        "topics": ["Повседневная жизнь", "Хобби", "Путешествия", "Учёба", "Еда", "Планы на будущее"],
+        "open": "Начать", "back": "На главную", "reset": "Начать заново",
+        "field": "Что хочешь изучать? (необязательно)", "level": "Твой уровень английского",
+        "topic": "Тема разговора", "start": "Начать разговор", "answer": "Напиши ответ",
+        "text": "Твой текст (или вопрос об исправлениях)", "check": "Проверить текст",
+        "empty": "Сначала напиши или вставь текст.", "wait": "Lumi думает...", "retry": "Попробовать снова",
+        "nokey": "Добавь GEMINI_API_KEY в Secrets, чтобы Lumi заработала.",
+        "e429": "Лимит запросов закончился. Подожди немного и попробуй снова.",
+        "ekey": "Gemini отклонил запрос. Проверь свой API-ключ.",
+        "e404": "Модель не найдена. Проверь GEMINI_MODEL в Secrets.",
+        "eother": "Не получилось получить ответ. Попробуй снова.",
+    },
+    "kk": {
+        "tagline": "Өз қарқыныңмен үйрен.",
+        "about": "Университет сұхбатына, ағылшынша сөйлесуге және сауатты жазуға көмектесетін ЖИ-көмекші.",
+        "modes": [("🎓 Университет сұхбаты", "Сұрақтарға бір-бірлеп жауап беріп, әр жауабыңа пікір ал."),
+                  ("💬 Ағылшын тілі практикасы", "Өз деңгейіңде, таңдаған тақырыбыңда ағылшынша сөйлес."),
+                  ("✍️ Грамматика және анықтық", "Мәтіндегі қателерді түзетіп, себебін біл.")],
+        "topics": ["Күнделікті өмір", "Хобби", "Саяхат", "Оқу", "Тағам", "Болашақ жоспарлар"],
+        "open": "Бастау", "back": "Басты бетке", "reset": "Қайта бастау",
+        "field": "Қандай мамандықты оқығың келеді? (міндетті емес)", "level": "Ағылшын тілі деңгейің",
+        "topic": "Әңгіме тақырыбы", "start": "Әңгімені бастау", "answer": "Жауабыңды жаз",
+        "text": "Мәтінің (немесе түзетулер туралы сұрақ)", "check": "Мәтінді тексеру",
+        "empty": "Алдымен мәтін жаз немесе қой.", "wait": "Lumi ойланып жатыр...", "retry": "Қайталап көру",
+        "nokey": "Lumi жұмыс істеуі үшін Secrets бөліміне GEMINI_API_KEY қос.",
+        "e429": "Сұраныс лимиті бітті. Біраз күтіп, қайталап көр.",
+        "ekey": "Gemini сұранысты қабылдамады. API кілтіңді тексер.",
+        "e404": "Модель табылмады. Secrets ішіндегі GEMINI_MODEL мәнін тексер.",
+        "eother": "Жауап алу мүмкін болмады. Қайталап көр.",
+    },
+}
 
 st.set_page_config(page_title="Lumi", page_icon="✨", layout="wide")
 
@@ -58,27 +113,27 @@ def ask_gemini(chat):
     response = get_client(read_secret("GEMINI_API_KEY")).models.generate_content(
         model=read_secret("GEMINI_MODEL", DEFAULT_MODEL),
         contents=history,
-        config=types.GenerateContentConfig(system_instruction=chat["system"]),
+        config=types.GenerateContentConfig(system_instruction=prompts.build(
+            chat, LANGS[st.session_state.lang])),
     )
     if not response.text:
         raise ValueError("Empty reply")
     return response.text
 
 
-def error_message(error):
-    """Turn a technical error into advice the user can act on."""
+def error_key(error):
+    """Pick the message that matches the technical error."""
     code = getattr(error, "code", None) if isinstance(error, errors.APIError) else None
     if code == 429:
-        return "Usage limit reached. Wait a little, then try again."
+        return "e429"
     if code in (400, 401, 403):
-        return "Gemini rejected the request. Check your API key in the secrets."
-    if code == 404:
-        return "Model not found. Set GEMINI_MODEL in the secrets to an available model."
-    return "Couldn't get a reply. Check your connection and try again."
+        return "ekey"
+    return "e404" if code == 404 else "eother"
 
 
 # ---------- Session state and navigation ----------
 if "page" not in st.session_state:
+    st.session_state.lang = "ru"
     st.session_state.page = "home"
     st.session_state.chats = {}  # one separate conversation per mode
 
@@ -91,8 +146,8 @@ def reset_chat(mode):
     st.session_state.chats.pop(mode, None)
 
 
-def new_chat(mode, system, first_message=None):
-    chat = {"system": system, "messages": [], "label": ""}
+def new_chat(mode, first_message=None, **settings):
+    chat = {"mode": mode, "messages": [], "label": "", **settings}
     if first_message:  # hidden message that makes the AI speak first
         chat["messages"].append({"role": "user", "text": first_message, "hidden": True})
     st.session_state.chats[mode] = chat
@@ -117,11 +172,11 @@ def show_chat(chat):
 
     if chat["messages"] and chat["messages"][-1]["role"] == "user":
         try:
-            with st.spinner("Lumi is thinking..."):
+            with st.spinner(t["wait"]):
                 reply = ask_gemini(chat)
         except Exception as error:  # keeps the app running if the API fails
-            st.error(error_message(error))
-            st.button("Try again")  # any click reruns the script
+            st.error(t[error_key(error)])
+            st.button(t["retry"])  # any click reruns the script
         else:
             chat["messages"].append({"role": "model", "text": reply})
             st.rerun()
@@ -129,66 +184,70 @@ def show_chat(chat):
 
 # ---------- Pages ----------
 def home_page():
-    st.markdown("""<div class="hero"><h1>✨ Lumi</h1><h3>Learn at your own pace.</h3>
-<p>Your AI study partner for admission interviews, English conversation and clearer writing.</p></div>""",
-                unsafe_allow_html=True)
+    st.markdown(f"""<div class="hero"><h1>✨ Lumi</h1><h3>{t["tagline"]}</h3>
+<p>{t["about"]}</p></div>""", unsafe_allow_html=True)
     # Three cards side by side; on a phone they stack automatically
-    for column, (mode, (title, description)) in zip(st.columns(3), MODES.items()):
+    for column, mode, (title, description) in zip(st.columns(3), MODE_IDS, t["modes"]):
         with column, st.container(border=True, key=f"card_{mode}"):
             st.subheader(title)
             st.write(description)
-            st.button("Start", key=f"open_{mode}", type="primary",
+            st.button(t["open"], key=f"open_{mode}", type="primary",
                       use_container_width=True, on_click=go_to, args=(mode,))
 
 
 def mode_page(mode):
     left, right = st.columns(2)
-    left.button("Back to home", on_click=go_to, args=("home",))
-    right.button("Reset conversation", on_click=reset_chat, args=(mode,))
-    title, description = MODES[mode]
+    left.button(t["back"], key="back", on_click=go_to, args=("home",))
+    right.button(t["reset"], key="reset", on_click=reset_chat, args=(mode,))
+    title, description = t["modes"][MODE_IDS.index(mode)]
     st.header(title)
     st.caption(description)
 
     if not read_secret("GEMINI_API_KEY"):
-        st.warning("Add GEMINI_API_KEY to .streamlit/secrets.toml to use Lumi (see README).")
+        st.warning(t["nokey"])
         return
 
     chat = st.session_state.chats.get(mode)
 
     if mode == "grammar":
-        chat = chat or new_chat(mode, prompts.GRAMMAR)
+        chat = chat or new_chat(mode)
         show_chat(chat)
-        with st.form("writing", clear_on_submit=False):
-            text = st.text_area("Your text (or a question about the corrections)",
-                                height=180, max_chars=5000)
-            submitted = st.form_submit_button("Check my writing", type="primary")
+        with st.form("writing"):
+            text = st.text_area(t["text"], height=180, max_chars=5000, key="writing_text")
+            submitted = st.form_submit_button(t["check"], type="primary")
         if submitted and text.strip():
             add_user_message(chat, text.strip())
             st.rerun()
         elif submitted:
-            st.info("Write or paste some text first.")
+            st.info(t["empty"])
         return
 
     if chat is None:  # setup screen before the conversation starts
         if mode == "interview":
-            field = st.text_input("What do you want to study? (optional)", max_chars=100)
-            system, label = prompts.interview(field), field
+            field = st.text_input(t["field"], max_chars=100, key="field")
+            settings, label = {"field": field}, field
         else:
-            level = st.selectbox("Your English level", ["A1", "A2", "B1", "B2"])
-            topic = st.selectbox("Conversation topic", TOPICS)
-            system, label = prompts.language(level, topic), f"{level}, {topic}"
-        if st.button("Start conversation", type="primary"):
-            new_chat(mode, system, "Please start the session.")["label"] = label
+            level = st.selectbox(t["level"], ["A1", "A2", "B1", "B2"], key="level")
+            index = st.selectbox(t["topic"], range(len(TOPICS)),
+                                 format_func=lambda i: t["topics"][i], key="topic")
+            settings, label = {"level": level, "topic": TOPICS[index]}, level
+        if st.button(t["start"], key="start", type="primary"):
+            new_chat(mode, "Please start the session.", label=label, **settings)
             st.rerun()
         return
 
     if chat["label"]:
-        st.caption(f"Session: {chat['label']}. Reset to change it.")
-    answer = st.chat_input("Type your answer in English")
+        st.caption(chat["label"])
+    answer = st.chat_input(t["answer"])
     if answer:
         add_user_message(chat, answer)
     show_chat(chat)
 
+
+# Language switcher at the top of every page
+st.radio("Language", list(LANGS), format_func=LANGS.get, horizontal=True,
+         key="lang", label_visibility="collapsed")
+t = T[st.session_state.lang]
 
 if st.session_state.page == "home":
     home_page()
