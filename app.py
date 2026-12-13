@@ -110,15 +110,22 @@ def ask_gemini(chat):
         types.Content(role=m["role"], parts=[types.Part(text=m["text"])])
         for m in chat["messages"]
     ]
-    response = get_client(read_secret("GEMINI_API_KEY")).models.generate_content(
-        model=read_secret("GEMINI_MODEL", DEFAULT_MODEL),
-        contents=history,
-        config=types.GenerateContentConfig(system_instruction=prompts.build(
-            chat, LANGS[st.session_state.lang])),
-    )
-    if not response.text:
-        raise ValueError("Empty reply")
-    return response.text
+    client = get_client(read_secret("GEMINI_API_KEY"))
+    config = types.GenerateContentConfig(
+        system_instruction=prompts.build(chat, LANGS[st.session_state.lang]))
+    # If one model is busy or unavailable, try the next one
+    models = list(dict.fromkeys([read_secret("GEMINI_MODEL", DEFAULT_MODEL),
+                                 "gemini-3.5-flash-lite", DEFAULT_MODEL]))
+    for model in models:
+        try:
+            response = client.models.generate_content(
+                model=model, contents=history, config=config)
+            if not response.text:
+                raise ValueError("Empty reply")
+            return response.text
+        except errors.APIError as error:
+            if error.code not in (404, 429, 500, 503, 504) or model == models[-1]:
+                raise
 
 
 def error_key(error):
@@ -176,6 +183,7 @@ def show_chat(chat):
                 reply = ask_gemini(chat)
         except Exception as error:  # keeps the app running if the API fails
             st.error(t[error_key(error)])
+            st.caption(f"{type(error).__name__}: {getattr(error, 'code', '')}")
             st.button(t["retry"])  # any click reruns the script
         else:
             chat["messages"].append({"role": "model", "text": reply})
