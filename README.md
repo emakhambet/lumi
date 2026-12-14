@@ -143,4 +143,4 @@ The real `secrets.toml` is listed in `.gitignore` and must never be uploaded to 
 
 ## 👩‍💻 Author
 
-A student project by [@emakhambet](https://github.com/emakhambet)
+Built by **Yerkenaz Makhambet** ([@emakhambet](https://github.com/emakhambet)) — an aspiring software developer from Kazakhstan building practical EdTech and AI tools for students.
